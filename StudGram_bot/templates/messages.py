@@ -92,9 +92,11 @@ class MessageTemplates:
         else:
             for i, lesson in enumerate(schedule, 1):
                 schedule_text += f"{i}. {lesson['subject']}\n"
-                schedule_text += f"   👨‍🏫 Преподаватель: {lesson['teacher']}\n"
+                if lesson.get('teacher'):
+                    schedule_text += f"   👨‍🏫 Преподаватель: {lesson['teacher']}\n"
                 schedule_text += f"   ⏰ Время: {lesson['time']}\n"
-                schedule_text += f"   🏫 Аудитория: {lesson['room']}\n"
+                if lesson.get('room'):
+                    schedule_text += f"   🏫 Аудитория: {lesson['room']}\n"
                 if lesson.get('online_link'):
                     schedule_text += f"   🔗 Ссылка: {lesson['online_link']}\n"
                 schedule_text += "\n"

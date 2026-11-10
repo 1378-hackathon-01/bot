@@ -480,7 +480,7 @@ class BotService:
             return
         
         try:
-            schedule = await self.api_service.get_schedule(user.group, date)
+            schedule = await self.api_service.get_schedule(user.system_id, date)
             schedule_text = self.templates.get_schedule(schedule, date)
             
             builder = InlineKeyboardBuilder()

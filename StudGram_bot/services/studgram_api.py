@@ -8,6 +8,18 @@ import asyncio
 
 logger = logging.getLogger(__name__)
 
+def lesson_to_view(lesson: dict) -> dict:
+    """Преобразует занятие из API в формат, который ожидает шаблон расписания"""
+    start = (lesson.get("startTime") or "")[:5]
+    end = (lesson.get("endTime") or "")[:5]
+    return {
+        "subject": lesson.get("subjectTitle") or lesson.get("subjectAbbreviation") or "Без названия",
+        "teacher": lesson.get("teacher") or "",
+        "time": f"{start}-{end}",
+        "room": lesson.get("room") or "",
+        "online_link": "",
+    }
+
 class StudGramAPIService:
     """Сервис для работы с API StudGram"""
     
@@ -586,40 +598,26 @@ class StudGramAPIService:
             logger.error(f"💥 Ошибка отладки статуса студента: {e}")
             return None
 
-    async def get_schedule(self, group: str, date: datetime) -> List[dict]:
-        """Получить расписание для группы на дату"""
-        return await self._get_demo_schedule(group, date)
+    async def get_schedule(self, student_id: str, date: datetime) -> List[dict]:
+        """Получить расписание студента на дату"""
+        try:
+            date_param = date.strftime("%Y-%m-%d")
+            logger.info(f"🔍 Получение расписания: студент={student_id}, дата={date_param}")
+            lessons = await self.client.request("GET", f"students/{student_id}/schedule?date={date_param}")
+
+            if not isinstance(lessons, list):
+                logger.warning(f"⚠️ Расписание студента {student_id} не получено: {lessons}")
+                return []
+
+            return [lesson_to_view(lesson) for lesson in lessons]
+
+        except Exception as e:
+            logger.error(f"💥 Ошибка получения расписания: {e}")
+            return []
     
     async def get_assignments(self, group: str) -> List[dict]:
         """Получить задания для группы"""
         return await self._get_demo_assignments(group)
-    
-    async def _get_demo_schedule(self, group: str, date: datetime) -> List[dict]:
-        """Демо-расписание для тестирования"""
-        day_schedules = {
-            0: [
-                {"subject": "Математика", "teacher": "Иванов И.И.", "time": "09:00-10:30", "room": "101", "online_link": ""},
-                {"subject": "Программирование", "teacher": "Петров П.П.", "time": "10:45-12:15", "room": "203", "online_link": "https://meet.google.com/abc-def-ghi"}
-            ],
-            1: [
-                {"subject": "Физика", "teacher": "Сидоров А.В.", "time": "09:00-10:30", "room": "105", "online_link": ""},
-                {"subject": "Английский язык", "teacher": "Кузнецова О.Л.", "time": "11:00-12:30", "room": "301", "online_link": ""}
-            ],
-            2: [
-                {"subject": "Программирование", "teacher": "Петров П.П.", "time": "13:00-14:30", "room": "203", "online_link": "https://meet.google.com/xyz-uvw-rst"},
-                {"subject": "Базы данных", "teacher": "Николаев С.М.", "time": "15:00-16:30", "room": "205", "online_link": ""}
-            ],
-            3: [
-                {"subject": "Математика", "teacher": "Иванов И.И.", "time": "10:00-11:30", "room": "102", "online_link": ""},
-                {"subject": "Физкультура", "teacher": "Алексеев В.П.", "time": "12:00-13:30", "room": "спортзал", "online_link": ""}
-            ],
-            4: [
-                {"subject": "Веб-разработка", "teacher": "Смирнова Т.К.", "time": "09:00-10:30", "room": "210", "online_link": ""},
-                {"subject": "Проектная деятельность", "teacher": "Петров П.П.", "time": "11:00-13:00", "room": "203", "online_link": "https://meet.google.com/mno-pqr-stu"}
-            ]
-        }
-        weekday = date.weekday()
-        return day_schedules.get(weekday, [])
     
     async def _get_demo_assignments(self, group: str) -> List[dict]:
         """Демо-задания для тестирования"""
