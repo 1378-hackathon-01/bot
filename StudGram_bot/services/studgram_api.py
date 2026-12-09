@@ -20,10 +20,20 @@ def lesson_to_view(lesson: dict) -> dict:
         "online_link": "",
     }
 
+MESSENGER_ID_FIELDS = {
+    "max": "maxId",
+    "telegram": "telegramId",
+    "vk": "vkId",
+}
+
 class StudGramAPIService:
     """Сервис для работы с API StudGram"""
     
-    def __init__(self):
+    def __init__(self, platform: str = "max"):
+        if platform not in MESSENGER_ID_FIELDS:
+            raise ValueError(f"Неизвестный мессенджер: {platform}")
+        self.platform = platform
+        self.messenger_id_field = MESSENGER_ID_FIELDS[platform]
         self.client = APIClient(API_BASE_URL, API_TOKEN)
     
     async def test_api_connection(self) -> bool:
@@ -100,28 +110,28 @@ class StudGramAPIService:
             logger.error(f"💥 Ошибка получения групп: {e}")
             return []
 
-    async def get_student_by_max_id(self, max_id: int) -> Optional[str]:
-        """Получить ID студента по MAX ID"""
-        logger.info(f"🔍 Поиск студента по MAX ID: {max_id}")
-        result = await self.client.request("GET", f"students/max/{max_id}")
+    async def get_student_by_messenger_id(self, messenger_id: int) -> Optional[str]:
+        """Получить ID студента по его ID в мессенджере"""
+        logger.info(f"🔍 Поиск студента по {self.platform} ID: {messenger_id}")
+        result = await self.client.request("GET", f"students/{self.platform}/{messenger_id}")
         if result and "id" in result:
             logger.info(f"✅ Студент найден: {result['id']}")
             return result["id"]
         else:
-            logger.info("❌ Студент не найден по MAX ID")
+            logger.info(f"❌ Студент не найден по {self.platform} ID")
             return None
 
-    async def register_student(self, max_id: int, full_name: str = None) -> Optional[str]:
+    async def register_student(self, messenger_id: int, full_name: str = None) -> Optional[str]:
         """Зарегистрировать студента в системе StudGram"""
         try:
-            logger.info(f"📝 Регистрация студента: MAX ID={max_id}, ФИО={full_name}")
+            logger.info(f"📝 Регистрация студента: {self.platform} ID={messenger_id}, ФИО={full_name}")
 
-            existing_student = await self.get_student_by_max_id(max_id)
+            existing_student = await self.get_student_by_messenger_id(messenger_id)
             if existing_student:
-                logger.info(f"✅ Студент с MAX ID {max_id} уже существует: {existing_student}")
+                logger.info(f"✅ Студент с {self.platform} ID {messenger_id} уже существует: {existing_student}")
                 return existing_student
             
-            data = {"maxId": max_id}
+            data = {self.messenger_id_field: messenger_id}
             if full_name:
                 data["fullName"] = full_name
                 
@@ -437,13 +447,9 @@ class StudGramAPIService:
                 
                 if chat_id:
                     logger.info(f"✅ Найден chat_id {chat_id} для перерегистрации")
-                    from services.bot_service import BotService
-                    import inspect
-                    if any(param.name == 'bot' for param in inspect.signature(BotService.__init__).parameters.values()):
-                        bot_service = BotService(None)
-                    else:
-                        bot_service = BotService()
-                    await bot_service._handle_student_not_found(chat_id, user)
+                    # Сообщение о перерегистрации отправляет BotService.send_profile
+                    # (у этого сервиса нет доступа к мессенджеру)
+                    logger.info(f"Пользователь {user_id_found} будет перерегистрирован при следующем запросе")
                 else:
                     logger.warning(f"Не найден chat_id для пользователя {user_id_found}")
             else:

@@ -12,11 +12,18 @@ if sys.platform == "win32":
 
 load_dotenv()
 
-# Константы
-API_BASE_URL = "https://api.studgram.ru/api"
+API_BASE_URL = os.getenv("API_BASE_URL") or "http://localhost:5222/api"
 
 API_TOKEN = os.getenv("API_TOKEN")
-BOT_TOKEN = os.getenv("BOT_TOKEN")
+MAX_BOT_TOKEN = os.getenv("MAX_BOT_TOKEN")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+# прокси до api.telegram.org, если он недоступен напрямую: socks5://host:port или http://host:port
+PROXY_URL = os.getenv("PROXY_URL")
+
+# HTTP-сервер для уведомлений от backend (одобрение/отклонение заявки)
+WEBHOOK_PORT = int(os.getenv("WEBHOOK_PORT") or 8081)
+# секрет в заголовке X-StudGram-Secret; по умолчанию backend использует API-токен инициализации
+BOT_WEBHOOK_SECRET = os.getenv("BOT_WEBHOOK_SECRET") or API_TOKEN
 OPENROUTER_TOKEN = os.getenv("OPENROUTER_TOKEN")
 
 # Временное хранилище (в продакшене заменить на БД)

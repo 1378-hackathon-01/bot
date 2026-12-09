@@ -60,6 +60,8 @@ class CommandHandler:
         await self.bot_service.send_main_menu(chat_id, user)
     
     async def _handle_menu(self, chat_id: int, user: User):
+        user.in_chat_mode = False
+        user.calendar_state = CalendarState.VIEWING
         await self.bot_service.send_main_menu(chat_id, user)
     
     async def _handle_unknown_command(self, chat_id: int, user: User):

@@ -2,9 +2,7 @@ import logging
 from typing import Dict, Optional, List
 from datetime import datetime, timedelta
 
-from maxapi import Bot
-from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
-from maxapi.types import CallbackButton
+from messengers.base import Button, Keyboard, Messenger
 
 from .ai_service import AIService 
 from .studgram_api import StudGramAPIService
@@ -19,10 +17,10 @@ logger = logging.getLogger(__name__)
 class BotService:
     """Основной сервис бота"""
     
-    def __init__(self, bot: Bot):
+    def __init__(self, bot: Messenger):
         self.bot = bot
         self.university_service = UniversityService()
-        self.api_service = StudGramAPIService()
+        self.api_service = StudGramAPIService(bot.platform)
         self.ai_service = AIService()
         self.templates = MessageTemplates()
 
@@ -63,8 +61,8 @@ class BotService:
 
 Используйте команду «Мой статус» для проверки текущего статуса заявки."""
         
-        builder = InlineKeyboardBuilder()
-        builder.row(CallbackButton(text="📊 Проверить статус", payload="menu_status"))
+        builder = Keyboard()
+        builder.row(Button(text="📊 Проверить статус", payload="menu_status"))
         
         await self.bot.send_message(
             chat_id=chat_id,
@@ -98,8 +96,8 @@ class BotService:
                     logger.info(f"✅ Пользователь {user.user_id} удален из active_chats")
                     break
         
-        builder = InlineKeyboardBuilder()
-        builder.row(CallbackButton(text="🔄 Начать регистрацию заново", payload="restart_registration"))
+        builder = Keyboard()
+        builder.row(Button(text="🔄 Начать регистрацию заново", payload="restart_registration"))
         
         await self.bot.send_message(
             chat_id=chat_id,
@@ -159,8 +157,8 @@ class BotService:
 
 Для начала работы выберите нужный раздел в главном меню."""
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🚀 Перейти в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🚀 Перейти в меню", payload="menu_back"))
             
         else:
             status_text = """⏳ Ваша заявка на рассмотрении
@@ -180,9 +178,9 @@ class BotService:
 
 Пожалуйста, проверяйте статус позже."""
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔄 Обновить статус", payload="menu_status"))
-            builder.row(CallbackButton(text="👤 Мой профиль", payload="menu_profile"))
+            builder = Keyboard()
+            builder.row(Button(text="🔄 Обновить статус", payload="menu_status"))
+            builder.row(Button(text="👤 Мой профиль", payload="menu_profile"))
         
         await self.bot.send_message(
             chat_id=chat_id,
@@ -197,14 +195,23 @@ class BotService:
             await self.check_application_status(user)
         
         menu_text = self.templates.get_main_menu(user)
-        builder = InlineKeyboardBuilder()
+        await self.bot.send_message(
+            chat_id=chat_id,
+            text=menu_text,
+            attachments=[self.main_menu_keyboard(user)]
+        )
+
+    @staticmethod
+    def main_menu_keyboard(user: User) -> Keyboard:
+        """Кнопки главного меню: полный набор после одобрения заявки, иначе — статус и профиль"""
+        builder = Keyboard()
         
         if user.application_approved and user.status == UserStatus.APPROVED:
             buttons = [
-                CallbackButton(text="📚 Расписание", payload="menu_schedule"),
-                CallbackButton(text="📝 Дисциплины", payload="menu_assignments"),
-                CallbackButton(text="🤖 Чат-бот", payload="menu_chatbot"),
-                CallbackButton(text="👤 Мой профиль", payload="menu_profile")
+                Button(text="📚 Расписание", payload="menu_schedule"),
+                Button(text="📝 Дисциплины", payload="menu_assignments"),
+                Button(text="🤖 Чат-бот", payload="menu_chatbot"),
+                Button(text="👤 Мой профиль", payload="menu_profile")
             ]
             
             for i in range(0, len(buttons), 2):
@@ -213,15 +220,11 @@ class BotService:
             
         else:
             builder.row(
-                CallbackButton(text="📊 Мой статус", payload="menu_status"),
-                CallbackButton(text="👤 Мой профиль", payload="menu_profile")
+                Button(text="📊 Мой статус", payload="menu_status"),
+                Button(text="👤 Мой профиль", payload="menu_profile")
             )
         
-        await self.bot.send_message(
-            chat_id=chat_id,
-            text=menu_text,
-            attachments=[builder.as_markup()]
-        )
+        return builder
     
     async def start_chatbot(self, chat_id: int, user: User):
         """Запускает режим чат-бота"""
@@ -244,8 +247,8 @@ class BotService:
 
 Для выхода из режима чата отправьте /menu"""
 
-        builder = InlineKeyboardBuilder()
-        builder.row(CallbackButton(text="🔙 Выйти из чата", payload="menu_back"))
+        builder = Keyboard()
+        builder.row(Button(text="🔙 Выйти из чата", payload="menu_back"))
         
         await self.bot.send_message(
             chat_id=chat_id,
@@ -278,8 +281,8 @@ class BotService:
             
             response = await self.ai_service.send_text(message)
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔙 Выйти из чата", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔙 Выйти из чата", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -291,8 +294,8 @@ class BotService:
         except Exception as e:
             logger.error(f"Ошибка в AI-чате: {e}")
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔙 Выйти из чата", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔙 Выйти из чата", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -327,8 +330,8 @@ class BotService:
             else:
                 response = await self.ai_service.send_text(message)
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔙 Выйти из чата", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔙 Выйти из чата", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -340,8 +343,8 @@ class BotService:
         except Exception as e:
             logger.error(f"Ошибка в AI-чате с изображением: {e}")
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔙 Выйти из чата", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔙 Выйти из чата", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -354,8 +357,8 @@ class BotService:
         """Выход из режима чата"""
         user.in_chat_mode = False
         
-        builder = InlineKeyboardBuilder()
-        builder.row(CallbackButton(text="🤖 Вернуться в чат", payload="menu_chatbot"))
+        builder = Keyboard()
+        builder.row(Button(text="🤖 Вернуться в чат", payload="menu_chatbot"))
         
         await self.bot.send_message(
             chat_id=chat_id,
@@ -371,15 +374,15 @@ class BotService:
             return
         
         menu_text = self.templates.get_schedule_menu()
-        builder = InlineKeyboardBuilder()
+        builder = Keyboard()
         
         builder.row(
-            CallbackButton(text="📅 Сегодня", payload="schedule_today"),
-            CallbackButton(text="📅 Завтра", payload="schedule_tomorrow")
+            Button(text="📅 Сегодня", payload="schedule_today"),
+            Button(text="📅 Завтра", payload="schedule_tomorrow")
         )
         builder.row(
-            CallbackButton(text="🗓️ Календарь", payload="menu_calendar"),
-            CallbackButton(text="🔙 Назад", payload="menu_back")
+            Button(text="🗓️ Календарь", payload="menu_calendar"),
+            Button(text="🔙 Назад", payload="menu_back")
         )
         
         await self.bot.send_message(
@@ -403,13 +406,13 @@ class BotService:
             
             calendar_text = self.templates.get_calendar(calendar_days, current_month)
             
-            builder = InlineKeyboardBuilder()
+            builder = Keyboard()
             builder.row(
-                CallbackButton(text="⬅️ Предыдущий месяц", payload="calendar_prev"),
-                CallbackButton(text="➡️ Следующий месяц", payload="calendar_next")
+                Button(text="⬅️ Предыдущий месяц", payload="calendar_prev"),
+                Button(text="➡️ Следующий месяц", payload="calendar_next")
             )
-            builder.row(CallbackButton(text="📅 Сегодня", payload="calendar_today"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder.row(Button(text="📅 Сегодня", payload="calendar_today"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -483,9 +486,9 @@ class BotService:
             schedule = await self.api_service.get_schedule(user.system_id, date)
             schedule_text = self.templates.get_schedule(schedule, date)
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🗓️ Календарь", payload="menu_calendar"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🗓️ Календарь", payload="menu_calendar"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -542,9 +545,9 @@ class BotService:
             
             assignments_text = await self._format_subjects_with_content(subjects, user)
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔄 Обновить", payload="menu_assignments"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔄 Обновить", payload="menu_assignments"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -608,9 +611,9 @@ class BotService:
 
             subject_text = self.templates.get_subject_details(subject_content)
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="📚 К списку дисциплин", payload="menu_assignments"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="📚 К списку дисциплин", payload="menu_assignments"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
                 chat_id=chat_id,
@@ -719,8 +722,9 @@ class BotService:
                 profile_text += f"🔗 ID в системе: {user.system_id}\n"
             
             if system_data:
-                if system_data.get('maxId'):
-                    profile_text += f"🆔 MAX ID: {system_data['maxId']}\n"
+                messenger_id = system_data.get(self.api_service.messenger_id_field)
+                if messenger_id:
+                    profile_text += f"🆔 {self.bot.title} ID: {messenger_id}\n"
                 
                 if system_data.get('createdAt'):
                     profile_text += f"📅 Зарегистрирован: {system_data['createdAt']}\n"
@@ -731,9 +735,9 @@ class BotService:
             sync_status = await self.check_student_sync_status(user)
             profile_text += f"\n\n{sync_status}"
 
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔄 Обновить данные", payload="profile_refresh"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔄 Обновить данные", payload="profile_refresh"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
 
             await self.bot.send_message(
                 chat_id=chat_id, 
@@ -787,14 +791,12 @@ class BotService:
             profile_text += f"\n📋 Статус заявки: {application_status}"
 
             if user.status == UserStatus.PENDING and not user.application_approved:
-                moderator_contact = moderators_db.get(user.group, "@group_moderator")
                 profile_text += f"\n\n⏳ Ваш профиль отправлен на подтверждение модератору."
-                profile_text += f"\n📞 Контакты модератора: {moderator_contact}"
                 profile_text += f"\n📨 Вы получите уведомление после проверки."
 
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="🔄 Обновить данные", payload="profile_refresh"))
-            builder.row(CallbackButton(text="🔙 Назад в меню", payload="menu_back"))
+            builder = Keyboard()
+            builder.row(Button(text="🔄 Обновить данные", payload="profile_refresh"))
+            builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
 
             await self.bot.send_message(
                 chat_id=chat_id, 
@@ -903,7 +905,7 @@ class BotService:
             institutions = await self.university_service.get_universities()
             logger.info(f"Доступные ВУЗы: {institutions}")
             
-            builder = InlineKeyboardBuilder()
+            builder = Keyboard()
             
             for i in range(0, len(institutions), 2):
                 row_universities = institutions[i:i+2]
@@ -912,7 +914,7 @@ class BotService:
                     display_name = uni.get('abbreviation') or uni.get('title', '')[:15] + "..."
                     safe_uni = uni.get('title', '').replace(' ', '_')
                     payload = f"university_{user_id}_{safe_uni}"
-                    buttons.append(CallbackButton(text=display_name, payload=payload))
+                    buttons.append(Button(text=display_name, payload=payload))
                 builder.row(*buttons)
             
             await self.bot.send_message(
@@ -950,7 +952,7 @@ class BotService:
             
             logger.info(f"Доступные факультеты для {university}: {faculties}")
             
-            builder = InlineKeyboardBuilder()
+            builder = Keyboard()
             
             for i in range(0, len(faculties), 2):
                 row_faculties = faculties[i:i+2]
@@ -959,7 +961,7 @@ class BotService:
                     display_name = faculty.get('abbreviation') or faculty.get('title', '')[:15] + "..."
                     safe_faculty = faculty.get('title', '').replace(' ', '_')
                     payload = f"faculty_{user_id}_{safe_faculty}"
-                    buttons.append(CallbackButton(text=display_name, payload=payload))
+                    buttons.append(Button(text=display_name, payload=payload))
                 builder.row(*buttons)
             
             # Используем сокращение университета для отображения
@@ -1009,7 +1011,7 @@ class BotService:
                 )
                 return
             
-            builder = InlineKeyboardBuilder()
+            builder = Keyboard()
             
             for i in range(0, len(groups), 2):
                 row_groups = groups[i:i+2]
@@ -1017,7 +1019,7 @@ class BotService:
                 for group in row_groups:
                     safe_group = group.replace(' ', '_')
                     payload = f"group_{user_id}_{safe_group}"
-                    buttons.append(CallbackButton(text=group, payload=payload))
+                    buttons.append(Button(text=group, payload=payload))
                 builder.row(*buttons)
             
             faculty_text = f" (факультет: {faculty})" if faculty else ""
@@ -1041,10 +1043,10 @@ class BotService:
         
         confirmation_text = MessageTemplates.get_registration_confirmation(reg_data)
         
-        builder = InlineKeyboardBuilder()
+        builder = Keyboard()
         builder.row(
-            CallbackButton(text="✅ Да, все верно", payload=f"confirm_yes_{user_id}"),
-            CallbackButton(text="❌ Нет, исправить", payload=f"confirm_no_{user_id}")
+            Button(text="✅ Да, все верно", payload=f"confirm_yes_{user_id}"),
+            Button(text="❌ Нет, исправить", payload=f"confirm_no_{user_id}")
         )
         
         await self.bot.send_message(
@@ -1462,7 +1464,7 @@ class BotService:
                 reg_data.get("group")
             )
             
-            system_id = await self.api_service.get_student_by_max_id(user_id)
+            system_id = await self.api_service.get_student_by_messenger_id(user_id)
             
             user = User(
                 user_id=user_id,
@@ -1508,9 +1510,9 @@ class BotService:
                 status_text += f"\n\n⚠️ Не удалось полностью синхронизировать с системой StudGram"
                 status_text += f"\n📞 Обратитесь к администратору для решения проблемы"
             
-            builder = InlineKeyboardBuilder()
-            builder.row(CallbackButton(text="📊 Мой статус", payload="menu_status"))
-            builder.row(CallbackButton(text="👤 Мой профиль", payload="menu_profile"))
+            builder = Keyboard()
+            builder.row(Button(text="📊 Мой статус", payload="menu_status"))
+            builder.row(Button(text="👤 Мой профиль", payload="menu_profile"))
             
             await self.bot.send_message(
                 chat_id=chat_id, 
@@ -1540,7 +1542,7 @@ class BotService:
             logger.info("✅ Подключение к API успешно")
 
             logger.info("2. Получаем/регистрируем студента...")
-            existing_id = await self.api_service.get_student_by_max_id(user_id)
+            existing_id = await self.api_service.get_student_by_messenger_id(user_id)
             
             if existing_id:
                 system_id = existing_id
@@ -1549,8 +1551,8 @@ class BotService:
                 logger.info("Обновляем данные существующего студента...")
                 update_success = await self.api_service.update_student(
                     system_id, 
-                    fullName=full_name, 
-                    maxId=user_id
+                    fullName=full_name,
+                    **{self.api_service.messenger_id_field: user_id}
                 )
                 if not update_success:
                     logger.error("❌ Не удалось обновить данные студента")

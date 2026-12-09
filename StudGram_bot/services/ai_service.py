@@ -11,9 +11,11 @@ class AIService:
             api_key: str = OPENROUTER_TOKEN,
             base_url: str = "https://openrouter.ai/api/v1",
     ):
+        self.enabled = bool(api_key)
         self.client = AsyncOpenAI(
             base_url=base_url,
-            api_key=api_key,
+            # без ключа SDK падает при создании клиента — бот должен работать и без AI
+            api_key=api_key or "not-configured",
         )
 
     async def chat_completion(
@@ -25,6 +27,8 @@ class AIService:
         """
         Выполнение chat completion запроса
         """
+        if not self.enabled:
+            return "AI-ассистент не настроен (не задан OPENROUTER_TOKEN). Обратитесь к администратору."
         try:
             
             if not messages or not any(self._has_content(msg) for msg in messages):

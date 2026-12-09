@@ -1,24 +1,21 @@
 import logging
 from services.bot_service import BotService
-from config import active_chats, users_db
+from config import active_chats
 
 logger = logging.getLogger(__name__)
 
-async def handle_callback(event, bot_service: BotService):
-    """Обрабатывает нажатия на кнопки"""
-    user_id = event.from_user.user_id
-    chat_id = event.chat.chat_id
-    callback_data = event.callback.payload
-    
-    logger.info(f"Callback в чате {chat_id}: '{callback_data}'")
-    
+async def handle_callback(bot_service: BotService, chat_id: int, user_id: int, payload: str):
+    """Обрабатывает нажатия на кнопки (общая логика для MAX и Telegram)"""
+    logger.info(f"Callback в чате {chat_id} от {user_id}: '{payload}'")
+    active_chats[chat_id] = user_id
+
     try:
-        handled = await bot_service.handle_callback(callback_data, chat_id)
-        
+        handled = await bot_service.handle_callback(payload, chat_id)
+
         if not handled:
-            logger.error(f"Не удалось обработать callback: {callback_data}")
+            logger.error(f"Не удалось обработать callback: {payload}")
             await bot_service.bot.send_message(chat_id=chat_id, text="❌ Не удалось обработать действие")
-            
+
     except Exception as e:
         logger.error(f"Ошибка обработки callback: {e}")
         await bot_service.bot.send_message(
