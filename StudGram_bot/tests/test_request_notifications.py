@@ -106,3 +106,11 @@ def test_webhook_skips_event_without_our_id():
     status, body = post(create_app(notifier, "secret"), event("Approved", telegramId=None),
                         {SECRET_HEADER: "secret"})
     assert status == 200 and body == {"accepted": False} and not messenger.to_users
+
+
+def test_group_events_deliver_message_without_changing_student_registration():
+    notifier, messenger = make_notifier()
+    for kind in ("AssignmentPublished", "ScheduleChanged"):
+        asyncio.run(notifier.handle(event(kind, message="Обновление группы")))
+    assert messenger.to_users == [(555, "Обновление группы", [])] * 2
+    assert 555 not in users_db

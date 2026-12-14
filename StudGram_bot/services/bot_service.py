@@ -541,7 +541,8 @@ class BotService:
             for task in tasks:
                 deadline = datetime.fromisoformat(task["deadline"].replace("Z", "+00:00"))
                 text = f"{task['subject']}\nДо {deadline:%d.%m.%Y %H:%M} UTC\n{task['description']}"
-                await self.bot.send_message(chat_id=chat_id, text=text)
+                keyboard = Keyboard().row(Button(text="✅ Выполнено", payload=f"done_{task['id']}"))
+                await self.bot.send_message(chat_id=chat_id, text=text, attachments=[keyboard])
                 for link in task["attachments"]:
                     await self.bot.send_message(chat_id=chat_id, text=link)
 

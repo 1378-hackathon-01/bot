@@ -21,7 +21,7 @@ class RequestNotifier:
     def recipient(self, event: dict):
         """ID студента в нашем мессенджере или None, если событие не для этого бота"""
         user_id = event.get(self.id_field)
-        if event.get("event") not in (APPROVED, DECLINED) or not user_id:
+        if event.get("event") not in (APPROVED, DECLINED, "AssignmentPublished", "ScheduleChanged") or not user_id:
             return None
         return int(user_id)
 
@@ -32,6 +32,8 @@ class RequestNotifier:
         logger.info(f"Событие заявки {event['event']} для {self.id_field}={user_id}")
         if event["event"] == APPROVED:
             await self._approved(user_id, event)
+        elif event["event"] in ("AssignmentPublished", "ScheduleChanged"):
+            await self.messenger.send_to_user(user_id, event["message"])
         else:
             await self._declined(user_id, event)
 

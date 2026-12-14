@@ -621,6 +621,10 @@ class StudGramAPIService:
             logger.error(f"💥 Ошибка получения расписания: {e}")
             return []
     
+    async def complete_assignment(self, student_id: str, assignment_id: str) -> bool:
+        result = await self.client.request("PUT", f"students/{student_id}/assignments/{assignment_id}/completion")
+        return result is not None
+
     async def get_assignments(self, student_id: str) -> Optional[List[dict]]:
         return await self.client.request("GET", f"students/{student_id}/assignments")
 
