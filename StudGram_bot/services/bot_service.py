@@ -209,7 +209,8 @@ class BotService:
         if user.application_approved and user.status == UserStatus.APPROVED:
             buttons = [
                 Button(text="📚 Расписание", payload="menu_schedule"),
-                Button(text="📝 Дисциплины", payload="menu_assignments"),
+                Button(text="📝 Дисциплины", payload="menu_subjects"),
+                Button(text="📝 Задания", payload="menu_assignments"),
                 Button(text="🤖 Чат-бот", payload="menu_chatbot"),
                 Button(text="👤 Мой профиль", payload="menu_profile")
             ]
@@ -528,6 +529,23 @@ class BotService:
         return current_month
     
     async def send_assignments(self, chat_id: int, user: User):
+        if not await self._check_access(user):
+            await self._send_pending_application_message(chat_id)
+            return
+        tasks = await self.api_service.get_assignments(user.system_id)
+        if tasks is None:
+            await self.bot.send_message(chat_id=chat_id, text="Не удалось загрузить задания. Попробуйте позже.")
+        elif not tasks:
+            await self.bot.send_message(chat_id=chat_id, text="Актуальных заданий нет.")
+        else:
+            for task in tasks:
+                deadline = datetime.fromisoformat(task["deadline"].replace("Z", "+00:00"))
+                text = f"{task['subject']}\nДо {deadline:%d.%m.%Y %H:%M} UTC\n{task['description']}"
+                await self.bot.send_message(chat_id=chat_id, text=text)
+                for link in task["attachments"]:
+                    await self.bot.send_message(chat_id=chat_id, text=link)
+
+    async def send_subjects(self, chat_id: int, user: User):
         """Отправляет список дисциплин с содержимым из API StudGram"""
         if not await self._check_access(user):
             await self._send_pending_application_message(chat_id)
@@ -546,7 +564,7 @@ class BotService:
             assignments_text = await self._format_subjects_with_content(subjects, user)
             
             builder = Keyboard()
-            builder.row(Button(text="🔄 Обновить", payload="menu_assignments"))
+            builder.row(Button(text="🔄 Обновить", payload="menu_subjects"))
             builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
@@ -612,7 +630,7 @@ class BotService:
             subject_text = self.templates.get_subject_details(subject_content)
             
             builder = Keyboard()
-            builder.row(Button(text="📚 К списку дисциплин", payload="menu_assignments"))
+            builder.row(Button(text="📚 К списку дисциплин", payload="menu_subjects"))
             builder.row(Button(text="🔙 Назад в меню", payload="menu_back"))
             
             await self.bot.send_message(
@@ -1150,6 +1168,10 @@ class BotService:
         menu_actions = {
             "menu_schedule": {
                 "handler": lambda: self.send_schedule_menu(chat_id, user),
+                "required_access": True
+            },
+            "menu_subjects": {
+                "handler": lambda: self.send_subjects(chat_id, user),
                 "required_access": True
             },
             "menu_assignments": {

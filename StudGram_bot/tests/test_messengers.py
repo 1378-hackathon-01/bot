@@ -102,7 +102,7 @@ def test_main_menu_for_approved_user_goes_through_messenger():
     chat_id, _, attachments = messenger.sent[-1]
     payloads = [b.payload for row in attachments[0].rows for b in row]
     assert chat_id == 100
-    assert payloads == ["menu_schedule", "menu_assignments", "menu_chatbot", "menu_profile"]
+    assert payloads == ["menu_schedule", "menu_subjects", "menu_assignments", "menu_chatbot", "menu_profile"]
 
 
 @pytest.mark.parametrize("text,expected", [

@@ -621,31 +621,9 @@ class StudGramAPIService:
             logger.error(f"💥 Ошибка получения расписания: {e}")
             return []
     
-    async def get_assignments(self, group: str) -> List[dict]:
-        """Получить задания для группы"""
-        return await self._get_demo_assignments(group)
-    
-    async def _get_demo_assignments(self, group: str) -> List[dict]:
-        """Демо-задания для тестирования"""
-        return [
-            {
-                "id": 1,
-                "subject": "Математика", 
-                "task": "Решить задачи №1-5 из учебника стр. 45", 
-                "deadline": "2024-12-25",
-                "attachments": [],
-                "description": "Задачи на дифференциальные уравнения"
-            },
-            {
-                "id": 2,
-                "subject": "Программирование", 
-                "task": "Написать телеграм-бота для учета задач", 
-                "deadline": "2024-12-20",
-                "attachments": ["https://example.com/task_description.pdf"],
-                "description": "Бот должен уметь добавлять, удалять и отображать задачи"
-            }
-        ]
-        
+    async def get_assignments(self, student_id: str) -> Optional[List[dict]]:
+        return await self.client.request("GET", f"students/{student_id}/assignments")
+
     async def get_student_application_status(self, student_id: str) -> Optional[bool]:
         """Получить статус заявки студента (подтверждена ли администратором)"""
         try:
