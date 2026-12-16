@@ -29,6 +29,11 @@ def create_app(notifier: RequestNotifier, secret: Optional[str]) -> web.Applicat
         if notifier.recipient(event) is None:
             return web.json_response({"accepted": False})
 
+        if event.get("event") == "AssignmentReminder":
+            # Подтверждаем напоминание после отправки, чтобы backend мог повторить его при ошибке.
+            await notifier.handle(event)
+            return web.json_response({"accepted": True})
+
         # отвечаем сразу, а сообщение отправляем в фоне: до Telegram можем идти через медленный прокси
         task = asyncio.create_task(_handle(notifier, event))
         tasks.add(task)

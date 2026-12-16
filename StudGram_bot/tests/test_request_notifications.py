@@ -114,3 +114,26 @@ def test_group_events_deliver_message_without_changing_student_registration():
         asyncio.run(notifier.handle(event(kind, message="Обновление группы")))
     assert messenger.to_users == [(555, "Обновление группы", [])] * 2
     assert 555 not in users_db
+
+
+def test_deadline_reminder_confirms_messenger_delivery():
+    notifier, messenger = make_notifier()
+    status, body = post(create_app(notifier, "secret"), event("AssignmentReminder", message="До завтра"),
+                        {SECRET_HEADER: "secret"})
+    assert status == 200 and body == {"accepted": True}
+    assert messenger.to_users == [(555, "До завтра", [])]
+
+
+def test_failed_reminder_can_be_retried():
+    from unittest.mock import AsyncMock
+
+    notifier, messenger = make_notifier()
+    messenger.send_to_user = AsyncMock(side_effect=RuntimeError("Messenger unavailable"))
+
+    async def run():
+        async with TestClient(TestServer(create_app(notifier, "secret"))) as client:
+            response = await client.post("/notify", json=event("AssignmentReminder", message="До завтра"),
+                                         headers={SECRET_HEADER: "secret"})
+            assert response.status >= 500
+
+    asyncio.run(run())
